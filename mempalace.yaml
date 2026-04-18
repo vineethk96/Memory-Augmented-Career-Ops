@@ -1,0 +1,85 @@
+wing: memory_augmented_career_ops
+rooms:
+- name: modes
+  description: Files from modes/
+  keywords:
+  - modes
+  - modes
+- name: prompt
+  description: Files from prompt/
+  keywords:
+  - prompt
+  - prompt
+- name: graphify_out
+  description: Files from graphify-out/
+  keywords:
+  - graphify_out
+  - graphify-out
+- name: fonts
+  description: Files from fonts/
+  keywords:
+  - fonts
+  - fonts
+- name: data
+  description: Files from data/
+  keywords:
+  - data
+  - data
+- name: documentation
+  description: Files from docs/
+  keywords:
+  - documentation
+  - docs
+- name: examples
+  description: Files from examples/
+  keywords:
+  - examples
+  - examples
+- name: batch
+  description: Files from batch/
+  keywords:
+  - batch
+  - batch
+- name: templates
+  description: Files from templates/
+  keywords:
+  - templates
+  - templates
+- name: configuration
+  description: Files from config/
+  keywords:
+  - configuration
+  - config
+- name: interview_prep
+  description: Files from interview-prep/
+  keywords:
+  - interview_prep
+  - interview-prep
+- name: memory_augmented_career_ops
+  description: Files from Memory-Augmented-Career-Ops/
+  keywords:
+  - memory_augmented_career_ops
+  - memory-augmented-career-ops
+- name: output
+  description: Files from output/
+  keywords:
+  - output
+  - output
+- name: reports
+  description: Files from reports/
+  keywords:
+  - reports
+  - reports
+- name: jds
+  description: Files from jds/
+  keywords:
+  - jds
+  - jds
+- name: dashboard
+  description: Files from dashboard/
+  keywords:
+  - dashboard
+  - dashboard
+- name: general
+  description: Files that don't fit other rooms
+  keywords: []

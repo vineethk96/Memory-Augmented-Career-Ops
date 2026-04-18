@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "graphify": {
+      "type": "stdio",
+      "command": "/home/vineeth/GitHub/Memory-Augmented-Career-Ops/.venv-graphify/bin/python3",
+      "args": ["-m", "graphify.serve", "graphify-out/graph.json"]
+    },
+    "mempalace": {
+      "type": "stdio",
+      "command": "/home/vineeth/GitHub/Memory-Augmented-Career-Ops/.venv-mempalace/bin/python3",
+      "args": ["-m", "mempalace.mcp_server"]
+    }
+  }
+}
