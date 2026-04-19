@@ -286,7 +286,7 @@ graph TB
 
 ---
 
-- [ ] **Unit 3: L0 raw/ Directory Structure + Ingestion**
+- [x] **Unit 3: L0 raw/ Directory Structure + Ingestion**
 
 **Goal:** Scaffold the `raw/` directory with the five subdirectories from spec §2.1, document user responsibilities in `raw/README.md` (the primary L0 user-facing documentation), and implement `memory/ingest.py` for text extraction from all supported formats (PDF, DOCX, JSON, MD, TXT).
 

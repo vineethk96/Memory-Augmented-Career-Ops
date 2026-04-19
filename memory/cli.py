@@ -32,9 +32,73 @@ def wiki_status(as_json: bool):
 # ---------------------------------------------------------------------------
 
 @memory.command()
+@click.argument("file_path", metavar="FILE")
+def ingest(file_path: str):
+    """Extract text from a raw/ file and print it to stdout."""
+    import json as _json  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    from memory.ingest import extract_text, identify_domain  # noqa: PLC0415
+
+    path = Path(file_path)
+    if not path.exists():
+        click.echo(f"File not found: {file_path}", err=True)
+        sys.exit(1)
+    text = extract_text(path)
+    domains = identify_domain(text)
+    click.echo(f"# Domains: {', '.join(domains)}", err=True)
+    click.echo(text)
+
+
+@memory.command()
 def setup():
     """Download embedding model and initialise ChromaDB collections."""
-    click.echo("setup: not yet implemented (Unit 6)", err=True)
+    _scaffold_wiki_structure()
+    click.echo("setup: embedding model and ChromaDB setup not yet implemented (Unit 6)", err=True)
+
+
+def _scaffold_wiki_structure() -> None:
+    """Create wiki/ directory layout and seed general.md if absent."""
+    from pathlib import Path  # noqa: PLC0415
+
+    wiki = Path("wiki")
+    for subdir in ("domains", "profile", "stories"):
+        (wiki / subdir).mkdir(parents=True, exist_ok=True)
+    meta = wiki / "meta"
+    meta.mkdir(parents=True, exist_ok=True)
+
+    hashes_file = meta / ".hashes.json"
+    if not hashes_file.exists():
+        hashes_file.write_text("{}", encoding="utf-8")
+
+    generation_log = meta / "generation_log.md"
+    if not generation_log.exists():
+        generation_log.write_text(
+            "| Date | Source | Wiki files | Status |\n"
+            "|------|--------|------------|--------|\n",
+            encoding="utf-8",
+        )
+
+    general_md = wiki / "domains" / "general.md"
+    if not general_md.exists():
+        general_md.write_text(
+            "# General\n\n"
+            "> **Domain:** general  \n"
+            "> **Generation owner:** `memory pipeline` (fallback — content routed here "
+            "when no specific domain keyword matches)  \n"
+            "> **Last generated:** —\n\n"
+            "This wiki page captures skills and experiences that span multiple domains "
+            "or do not fit a specific technical domain.\n\n"
+            "## Skills\n\n"
+            "<!-- No entries yet. Run `memory pipeline` to generate content. -->\n\n"
+            "## STAR Stories\n\n"
+            "<!-- No entries yet. -->\n\n"
+            "## Use When\n\n"
+            "Use this page for cross-functional skills or content that does not match "
+            "any specific technical domain.\n",
+            encoding="utf-8",
+        )
 
 
 @memory.command()
