@@ -18,9 +18,20 @@ These files contain your personal data, customizations, and work product. Update
 | `data/pipeline.md` | Your URL inbox |
 | `data/scan-history.tsv` | Your scan history |
 | `data/follow-ups.md` | Your follow-up history |
+| `data/memory.db` | L3 SQLite activity ledger (gitignored) |
 | `reports/*` | Your evaluation reports |
 | `output/*` | Your generated PDFs |
 | `jds/*` | Your saved job descriptions |
+| `raw/` | L0 source material you author (MD, PDF, DOCX, JSON, TXT) — committed |
+| `wiki/` | L1 LLM-generated wiki, derived from raw/ — gitignored by default (see note below) |
+
+> **Note on `wiki/`:** The wiki is a derived artifact and gitignored by default (like `output/`).
+> Users who want version control of their wiki can `git init` inside `wiki/` separately,
+> or remove it from `.gitignore`. `raw/` should always be committed.
+>
+> **Note on `.chroma/`:** The ChromaDB semantic index is fully derived from `wiki/` and is
+> also gitignored. It can be rebuilt at any time with `python -m memory embed --rebuild-all`.
+> (or `python -m memory pipeline --force` if wiki/ is also gone).
 
 ## System Layer (safe to auto-update)
 

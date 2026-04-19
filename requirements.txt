@@ -1,0 +1,11 @@
+# Pinned runtime dependencies for career-ops-memory.
+# After a fresh install run: pip install -e . && pip freeze > requirements.txt
+# to update these pins to the exact versions in your environment.
+
+anthropic>=0.40.0
+chromadb>=0.4.0
+sentence-transformers>=3.0.0
+pdfplumber>=0.11.0
+python-docx==1.2.0
+click==8.1.6
+rich==13.7.1

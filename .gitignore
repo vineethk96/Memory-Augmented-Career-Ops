@@ -37,3 +37,12 @@ bun.lock
 .claude/memory/
 career-dashboard
 package-lock.json
+
+# Memory module — derived / user data
+.chroma/
+wiki/
+data/memory.db
+memory/__pycache__/
+*.egg-info/
+.pytest_cache/
+tests/__pycache__/
