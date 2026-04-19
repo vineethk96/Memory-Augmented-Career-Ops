@@ -84,19 +84,36 @@ def ledger():
     required=True,
     type=click.Choice(["research", "application", "session"]),
 )
-@click.option("--company", required=True, help="Company name.")
-@click.option("--url", default=None)
-@click.option("--role", default=None)
-def ledger_record(event, company, url, role):
+@click.option("--company", required=True, help="Company name (or search query for session events).")
+@click.option("--url", default=None, help="Company URL (research/application events).")
+@click.option("--role", default=None, help="Job title (application events).")
+@click.option("--count", default=0, type=int, show_default=True, help="Result count (session events).")
+def ledger_record(event, company, url, role, count):
     """Record an activity event in the L3 ledger."""
-    click.echo("ledger record: not yet implemented (Unit 2)", err=True)
+    from memory import ledger as _ledger  # noqa: PLC0415
+
+    if event == "research":
+        cid = _ledger.record_company(company, url)
+        click.echo(f"Recorded research event for {company!r} (id={cid})", err=True)
+    elif event == "application":
+        cid = _ledger.record_company(company, url)
+        _ledger.record_application(cid, role)
+        click.echo(f"Recorded application for {company!r} role={role!r}", err=True)
+    elif event == "session":
+        _ledger.record_session(company, count)
+        click.echo(f"Recorded session query={company!r} count={count}", err=True)
 
 
 @ledger.command("query")
 @click.option("--company", required=True)
 def ledger_query(company):
     """Query L3 ledger state for a company. Prints JSON to stdout."""
-    click.echo("ledger query: not yet implemented (Unit 2)", err=True)
+    import json  # noqa: PLC0415
+
+    from memory import ledger as _ledger  # noqa: PLC0415
+
+    result = _ledger.query_company(company)
+    click.echo(json.dumps(result, indent=2))
 
 
 @memory.command()
