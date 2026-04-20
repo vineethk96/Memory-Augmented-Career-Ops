@@ -16,10 +16,12 @@
 | article-digest.md | `article-digest.md` (if exists) | ALWAYS (detailed proof points) |
 | profile.yml | `config/profile.yml` | ALWAYS (candidate identity and targets) |
 | _profile.md | `modes/_profile.md` | ALWAYS (user archetypes, narrative, negotiation) |
+| preferences.md | `wiki/profile/preferences.md` (if exists) | ALWAYS if file exists — supplementary only, never overrides `_profile.md` |
 
 **RULE: NEVER hardcode metrics from proof points.** Read them from cv.md + article-digest.md at evaluation time.
 **RULE: For article/project metrics, article-digest.md takes precedence over cv.md.**
 **RULE: Read _profile.md AFTER this file. User customizations in _profile.md override defaults here.**
+**RULE: `wiki/profile/preferences.md` supplements `_profile.md` — it never overrides it. If the two conflict, `_profile.md` wins.**
 
 ---
 
@@ -131,6 +133,61 @@ After detecting archetype, read `modes/_profile.md` for the user's specific fram
 - Working demo + metrics > perfection
 - Apply sooner > learn more
 - 80/20 approach, timebox everything
+
+---
+
+## Memory Context (L1 Wiki Injection)
+
+**This section applies to modes: `auto-pipeline`, `oferta`, `pdf`. Skip entirely if `wiki/` does not exist or is empty.**
+
+### Phase 1 — Load preferences at context load time (before reading JD)
+
+If `wiki/profile/preferences.md` exists:
+1. Check its size: estimate tokens as `len(text) / 4`.
+2. If estimated tokens ≤ `WIKI_CONTEXT_PER_FILE_TOKENS` (default 4000): read the file and include it in context under the heading `### Candidate Preferences (from wiki)`.
+3. If estimated tokens > 4000: run `python -m memory search --source-file wiki/profile/preferences.md --type skill --top-k 10` and include only those results.
+
+Token budget constants (from `memory/config.py`): per-file cap = 4000 tokens, total cap = 8000 tokens.
+
+### Phase 2 — Semantic search after JD is read (before evaluation begins)
+
+After the JD text is available, before structured scoring:
+
+1. Identify the primary technical domain of the role. Condense the JD's core technical requirements into a 3–8 word query string. Examples:
+   - `"embedded RTOS firmware ARM Cortex"`
+   - `"backend Node.js distributed systems Kubernetes"`
+   - `"ML pipeline training evaluation LLM finetuning"`
+
+2. Run the search subprocess:
+   ```
+   python -m memory search --query "<your 3-8 word signal>" --type skill --top-k 5
+   ```
+
+3. If the command succeeds and returns results, include them in context under the heading `### Memory Context — Relevant Skills`:
+   ```
+   ### Memory Context — Relevant Skills
+   [paste search results here, one per line: text + source_file]
+   ```
+
+4. If `wiki/` is empty or the command fails, skip this step silently. Do not show an error to the user.
+
+**Total wiki context budget:** If Phase 1 + Phase 2 results together exceed 8000 estimated tokens, retain `preferences.md` content and the Phase 2 search results that fit; drop excess. Never raise an error — budget overruns are handled by truncation.
+
+### L3 Ledger Writes (fire-and-forget)
+
+After the following events, record to the activity ledger as a non-blocking subprocess. If the command fails, log to stderr and continue — do NOT interrupt the user flow.
+
+**After `deep` mode completes:**
+```
+python -m memory ledger record --event research --company "<company_name>" --url "<url>"
+```
+
+**After `pdf` mode generates a resume:**
+```
+python -m memory ledger record --event application --company "<company_name>" --role "<role_title>"
+```
+
+Replace `<company_name>`, `<url>`, and `<role_title>` with values extracted from the JD or mode context. If any value is unavailable, omit that flag rather than passing an empty string.
 
 ---
 
