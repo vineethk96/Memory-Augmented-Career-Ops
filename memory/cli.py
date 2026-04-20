@@ -24,7 +24,74 @@ def wiki():
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
 def wiki_status(as_json: bool):
     """Show freshness summary: stale raw/ files, edited wiki files, domain dates."""
-    click.echo("wiki status: not yet implemented (Unit 4)", err=True)
+    import json as _json  # noqa: PLC0415
+    from datetime import datetime, timedelta, timezone  # noqa: PLC0415
+
+    from memory.wiki import (  # noqa: PLC0415
+        STALE_DAYS,
+        get_domain_freshness,
+        get_manually_edited_wiki_files,
+        get_old_raw_files,
+        get_stale_raw_files,
+    )
+
+    stale = [str(p) for p in get_stale_raw_files()]
+    old = [str(p) for p in get_old_raw_files()]
+    edited = [str(p) for p in get_manually_edited_wiki_files()]
+    domain_freshness = get_domain_freshness()
+
+    if as_json:
+        click.echo(
+            _json.dumps(
+                {
+                    "stale_files": stale,
+                    "edited_wiki_files": edited,
+                    "domain_freshness": domain_freshness,
+                },
+                indent=2,
+            )
+        )
+        return
+
+    # Human-readable output
+    threshold = datetime.now(timezone.utc) - timedelta(days=STALE_DAYS)
+
+    click.echo("=== Memory Wiki Status ===\n")
+
+    click.echo(f"Stale raw/ files (hash changed, {len(stale)} total):")
+    if stale:
+        for f in stale:
+            click.echo(f"  {f}")
+    else:
+        click.echo("  (none)")
+
+    click.echo(f"\nOld raw/ files (no update in {STALE_DAYS}+ days, {len(old)} total):")
+    if old:
+        for f in old:
+            click.echo(f"  {f}")
+    else:
+        click.echo("  (none)")
+
+    click.echo(f"\nManually edited wiki files ({len(edited)} total):")
+    if edited:
+        for f in edited:
+            click.echo(f"  {f}")
+    else:
+        click.echo("  (none)")
+
+    click.echo("\nDomain freshness:")
+    if domain_freshness:
+        for domain, ts in sorted(domain_freshness.items()):
+            if ts is None:
+                status = "never processed"
+            else:
+                last = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                age_days = (datetime.now(timezone.utc) - last).days
+                flag = " ⚠ stale" if last < threshold else ""
+                status = f"{ts} ({age_days}d ago){flag}"
+            click.echo(f"  {domain}: {status}")
+    else:
+        click.echo("  (no raw/ subdirectories found)")
 
 
 # ---------------------------------------------------------------------------
@@ -106,13 +173,55 @@ def _scaffold_wiki_structure() -> None:
 @click.option("--force", is_flag=True, help="Re-process even if hash unchanged.")
 def pipeline(file_path, force):
     """Run the L0→L1 generation pipeline (ingest → diff → generate → lint → review → commit)."""
-    click.echo("pipeline: not yet implemented (Unit 5)", err=True)
+    import sys  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    from memory.pipeline import PipelineError, run_pipeline  # noqa: PLC0415
+
+    try:
+        src = Path(file_path) if file_path else None
+        committed = run_pipeline(file_path=src, force=force)
+        if committed:
+            click.echo("pipeline: wiki files updated.", err=True)
+        else:
+            click.echo("pipeline: no changes committed.", err=True)
+    except PipelineError as exc:
+        click.echo(f"pipeline error: {exc}", err=True)
+        sys.exit(1)
 
 
 @memory.command()
 def review():
-    """Interactively review pending wiki changes."""
-    click.echo("review: not yet implemented (Unit 5)", err=True)
+    """Interactively review pending wiki changes from a prior batch run."""
+    import sys  # noqa: PLC0415
+
+    from memory.pipeline import PipelineError, _commit_changes  # noqa: PLC0415
+    from memory.review_gate import PENDING_REVIEW_PATH, load_pending_review, run_review  # noqa: PLC0415
+
+    diffs = load_pending_review()
+    if not diffs:
+        click.echo("No pending review found. Run `memory pipeline` to generate changes.", err=True)
+        return
+
+    click.echo(f"Resuming review of {len(diffs)} pending change(s) from {PENDING_REVIEW_PATH}", err=True)
+    results = run_review(diffs)
+
+    from pathlib import Path  # noqa: PLC0415
+    wiki_dir = Path("wiki")
+    raw_dir = Path("raw")
+    hashes_path = Path("wiki/meta/.hashes.json")
+
+    try:
+        committed = _commit_changes(results, wiki_dir, raw_dir, hashes_path)
+    except PipelineError as exc:
+        click.echo(f"commit error: {exc}", err=True)
+        sys.exit(1)
+
+    if committed:
+        PENDING_REVIEW_PATH.unlink(missing_ok=True)
+        click.echo("review: changes committed and pending_review.md removed.", err=True)
+    else:
+        click.echo("review: all changes rejected — no files modified.", err=True)
 
 
 @memory.command()
@@ -186,11 +295,35 @@ def ledger_query(company):
     type=click.Choice(["intra", "cross"]),
     default="intra",
     show_default=True,
+    help="intra: wiki vs wiki; cross: wiki vs raw/ source files.",
 )
-@click.option("--json", "as_json", is_flag=True)
+@click.option("--json", "as_json", is_flag=True, help="Emit violations as JSON array.")
 def lint(mode, as_json):
     """Check wiki files for contradictions (intra) or raw/ drift (cross)."""
-    click.echo("lint: not yet implemented (Unit 5)", err=True)
+    import json as _json  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    from memory.lint import lint_cross, lint_intra  # noqa: PLC0415
+
+    if mode == "intra":
+        violations = lint_intra()
+    else:
+        violations = lint_cross()
+
+    if as_json:
+        click.echo(_json.dumps([v.to_dict() for v in violations], indent=2))
+    else:
+        if not violations:
+            click.echo("No contradictions found.")
+        else:
+            for v in violations:
+                icon = "✖" if v.severity == "error" else "⚠"
+                click.echo(f"{icon} [{v.type}] {v.message}")
+                for sf in v.source_files:
+                    click.echo(f"  in: {sf}")
+
+    if violations and any(v.severity == "error" for v in violations):
+        sys.exit(1)
 
 
 @memory.command("config")

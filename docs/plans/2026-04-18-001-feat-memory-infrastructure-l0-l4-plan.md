@@ -336,7 +336,7 @@ graph TB
 
 ---
 
-- [ ] **Unit 4: L1 Wiki Scaffold + Hash Tracking**
+- [x] **Unit 4: L1 Wiki Scaffold + Hash Tracking**
 
 **Goal:** Create the `wiki/` directory structure from spec §4.1, implement `memory/wiki.py` for hash-based file tracking and freshness warnings, and initialize `wiki/meta/generation_log.md` and `wiki/meta/.hashes.json`.
 
@@ -380,7 +380,7 @@ graph TB
 
 ---
 
-- [ ] **Unit 5: L0→L1 Wiki Generation Pipeline**
+- [x] **Unit 5: L0→L1 Wiki Generation Pipeline**
 
 **Goal:** Implement the six-step generation pipeline from spec §3.2: Ingest → Diff → Generate (Claude API) → Lint → Review Gate → Commit. This is the most complex unit and the core of the L1 layer.
 
