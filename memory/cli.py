@@ -122,7 +122,30 @@ def ingest(file_path: str):
 def setup():
     """Download embedding model and initialise ChromaDB collections."""
     _scaffold_wiki_structure()
-    click.echo("setup: embedding model and ChromaDB setup not yet implemented (Unit 6)", err=True)
+
+    from memory import config as cfg  # noqa: PLC0415
+
+    if cfg.MEMORY_SKIP_EMBED:
+        click.echo("setup: skipped embedding setup (MEMORY_SKIP_EMBED is set)", err=True)
+        return
+
+    click.echo(f"setup: loading embedding model {cfg.EMBED_MODEL!r}...", err=True)
+    from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction  # noqa: PLC0415
+
+    ef = SentenceTransformerEmbeddingFunction(model_name=cfg.EMBED_MODEL)
+
+    import chromadb  # noqa: PLC0415
+    from memory.embedder import (  # noqa: PLC0415
+        COLLECTION_PREFERENCES,
+        COLLECTION_SKILLS,
+        COLLECTION_STAR_STORIES,
+    )
+
+    client = chromadb.PersistentClient(path=cfg.CHROMA_PATH)
+    for name in (COLLECTION_SKILLS, COLLECTION_STAR_STORIES, COLLECTION_PREFERENCES):
+        client.get_or_create_collection(name=name, embedding_function=ef)
+
+    click.echo("setup: embedding model ready and ChromaDB collections initialised.", err=True)
 
 
 def _scaffold_wiki_structure() -> None:
@@ -228,22 +251,52 @@ def review():
 @click.option("--changed", is_flag=True, help="Re-embed only changed wiki files.")
 def embed(changed):
     """Embed wiki files into ChromaDB (L2 semantic index)."""
-    click.echo("embed: not yet implemented (Unit 6)", err=True)
+    from memory import config as cfg  # noqa: PLC0415
+
+    if cfg.MEMORY_SKIP_EMBED:
+        click.echo("embed: skipped (MEMORY_SKIP_EMBED is set)", err=True)
+        return
+
+    from memory.embedder import embed_wiki_file, get_changed_wiki_files, rebuild_all  # noqa: PLC0415
+
+    if changed:
+        files = get_changed_wiki_files()
+        if not files:
+            click.echo("embed: no changed wiki files to embed.", err=True)
+            return
+        total = 0
+        for path in files:
+            n = embed_wiki_file(path)
+            click.echo(f"embed: {n} records from {path}", err=True)
+            total += n
+        click.echo(f"embed: done — {total} records from {len(files)} file(s).", err=True)
+    else:
+        total = rebuild_all()
+        click.echo(f"embed: rebuilt all collections — {total} records total.", err=True)
 
 
 @memory.command()
-@click.option("--query", required=True, help="Natural-language search query.")
+@click.option("--query", "query_text", required=True, help="Natural-language search query.")
 @click.option(
     "--type",
     "result_type",
     type=click.Choice(["skill", "star_story", "preference"]),
     default="skill",
+    show_default=True,
 )
-@click.option("--domain", default=None)
-@click.option("--top-k", default=8, show_default=True)
-def search(query, result_type, domain, top_k):
+@click.option("--domain", default=None, help="Filter by domain metadata tag.")
+@click.option("--seniority", default=None, help="Filter by seniority metadata tag.")
+@click.option("--top-k", default=8, show_default=True, type=int)
+def search(query_text, result_type, domain, seniority, top_k):
     """Semantic search over the L2 ChromaDB index. Prints JSON to stdout."""
-    click.echo("search: not yet implemented (Unit 6)", err=True)
+    import json as _json  # noqa: PLC0415
+
+    from memory.search import query as _query  # noqa: PLC0415
+
+    results = _query(
+        query_text, type=result_type, domain=domain, seniority=seniority, top_k=top_k
+    )
+    click.echo(_json.dumps(results, indent=2))
 
 
 @memory.group()

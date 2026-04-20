@@ -453,7 +453,7 @@ graph TB
 
 ---
 
-- [ ] **Unit 6: L2 ChromaDB Semantic Index**
+- [x] **Unit 6: L2 ChromaDB Semantic Index**
 
 **Goal:** Implement `memory/embedder.py` for skill statement and STAR story embedding, and `memory/search.py` for the semantic query API. Sync triggers on L1 commit.
 
