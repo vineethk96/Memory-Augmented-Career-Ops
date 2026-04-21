@@ -1,7 +1,7 @@
 ---
 title: "feat: Add L0–L4 Memory Infrastructure to Career-Ops"
 type: feat
-status: active
+status: completed
 date: 2026-04-18
 origin: docs/career_ops_spec_v1.1.docx
 deepened: 2026-04-19
@@ -536,7 +536,7 @@ graph TB
 
 ---
 
-- [ ] **Unit 8: Tests, doctor.mjs Updates, and Flake Integration**
+- [x] **Unit 8: Tests, doctor.mjs Updates, and Flake Integration**
 
 **Goal:** Extend `doctor.mjs` with Python prerequisites checks, extend `test-all.mjs` with memory module smoke tests, and document the setup process.
 

@@ -295,6 +295,60 @@ if (fileExists('VERSION')) {
   fail('VERSION file missing');
 }
 
+// ── 11. MEMORY MODULE SMOKE TESTS ───────────────────────────────
+
+console.log('\n11. Memory module smoke tests');
+
+function resolvePython() {
+  for (const candidate of ['python3', 'python']) {
+    const out = run(candidate, ['--version']);
+    if (out) {
+      const match = out.match(/Python (\d+)\.(\d+)/);
+      if (match) {
+        const [, major, minor] = match.map(Number);
+        if (major > 3 || (major === 3 && minor >= 11)) return candidate;
+      }
+    }
+  }
+  return null;
+}
+
+const pyExec = resolvePython();
+
+if (!pyExec) {
+  warn('Python 3.11+ not found — skipping memory smoke tests');
+} else {
+  const memHelp = run(pyExec, ['-m', 'memory', '--help']);
+  if (memHelp !== null) {
+    pass(`${pyExec} -m memory --help exits 0`);
+  } else {
+    fail(`${pyExec} -m memory --help failed — run: pip install -e .`);
+  }
+
+  const ledgerHelp = run(pyExec, ['-m', 'memory', 'ledger', '--help']);
+  if (ledgerHelp !== null) {
+    pass(`${pyExec} -m memory ledger --help exits 0`);
+  } else {
+    fail(`${pyExec} -m memory ledger --help failed`);
+  }
+
+  const importCheck = run(pyExec, ['-c', 'import memory']);
+  if (importCheck !== null) {
+    pass(`${pyExec} -c "import memory" exits 0`);
+  } else {
+    fail(`${pyExec} -c "import memory" failed — package not importable`);
+  }
+
+  if (!QUICK) {
+    const embedHelp = run(pyExec, ['-m', 'memory', 'embed', '--help']);
+    if (embedHelp !== null) {
+      pass(`${pyExec} -m memory embed --help exits 0`);
+    } else {
+      fail(`${pyExec} -m memory embed --help failed`);
+    }
+  }
+}
+
 // ── SUMMARY ─────────────────────────────────────────────────────
 
 console.log('\n' + '='.repeat(50));

@@ -22,6 +22,9 @@
 
           playwright-driver.browsers
 
+          python3
+          python3Packages.pip
+
         ];
 
       devShell.env = pkgs: {

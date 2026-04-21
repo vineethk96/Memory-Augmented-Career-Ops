@@ -6,6 +6,7 @@
  */
 
 import { existsSync, mkdirSync, readdirSync } from 'fs';
+import { execFileSync } from 'child_process';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -149,6 +150,57 @@ function checkAutoDir(name) {
   }
 }
 
+function resolvePythonExecutable() {
+  for (const candidate of ['python3', 'python']) {
+    try {
+      const out = execFileSync(candidate, ['--version'], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+      const match = out.match(/Python (\d+)\.(\d+)/);
+      if (match) {
+        const [, major, minor] = match.map(Number);
+        if (major > 3 || (major === 3 && minor >= 11)) return { exec: candidate, version: out };
+      }
+    } catch { /* not found or wrong version */ }
+  }
+  return null;
+}
+
+function checkPython() {
+  const resolved = resolvePythonExecutable();
+  if (resolved) {
+    return { pass: true, label: `Python >= 3.11 (${resolved.version} via ${resolved.exec})` };
+  }
+  return {
+    pass: false,
+    label: 'Python 3.11+ not found',
+    fix: [
+      'Install via pyenv: pyenv install 3.11',
+      'Or via system package manager: apt install python3 / brew install python@3.11',
+      'Or download from https://python.org',
+    ],
+  };
+}
+
+function checkMemoryModule() {
+  const resolved = resolvePythonExecutable();
+  if (!resolved) {
+    return { pass: false, label: 'Memory module (skipped — Python not found)', fix: 'Install Python 3.11+ first' };
+  }
+  try {
+    execFileSync(resolved.exec, ['-m', 'memory', '--help'], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
+    return { pass: true, label: `Memory module installed (${resolved.exec} -m memory)` };
+  } catch {
+    return {
+      pass: false,
+      label: 'Memory module not installed',
+      fix: [
+        'Run: pip install -e .',
+        'Or: pip3 install -e .',
+        'From the project root — requires requirements.txt dependencies',
+      ],
+    };
+  }
+}
+
 async function main() {
   console.log('\ncareer-ops doctor');
   console.log('================\n');
@@ -164,6 +216,8 @@ async function main() {
     checkAutoDir('data'),
     checkAutoDir('output'),
     checkAutoDir('reports'),
+    checkPython(),
+    checkMemoryModule(),
   ];
 
   let failures = 0;
