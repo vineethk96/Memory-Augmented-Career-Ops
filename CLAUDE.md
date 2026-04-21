@@ -1,3 +1,44 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Development Commands
+
+```bash
+# Validate setup (prerequisites, file structure, Playwright install)
+node doctor.mjs
+
+# Run full test suite (63+ checks: syntax, scripts, data contract, dashboard build)
+node test-all.mjs
+
+# Skip dashboard Go build for faster iteration
+node test-all.mjs --quick
+
+# Build the Go TUI dashboard
+cd dashboard && go build ./...
+
+# Pipeline integrity utilities
+npm run verify      # verify-pipeline.mjs — check report/tracker consistency
+npm run normalize   # normalize-statuses.mjs — canonicalize status values
+npm run dedup       # dedup-tracker.mjs — remove duplicate tracker entries
+npm run merge       # merge-tracker.mjs — merge batch/tracker-additions/ TSVs into applications.md
+npm run sync-check  # cv-sync-check.mjs — check cv.md vs profile sync
+```
+
+## Architecture
+
+Two runtimes live side-by-side:
+
+**Node.js (`.mjs` scripts)** — all job-search automation: scanning portals, evaluating JDs, generating PDFs via Playwright, maintaining the tracker. Entry point for Claude Code skills is `.claude/skills/career-ops/SKILL.md` which routes to `modes/*.md` files.
+
+**Go (`dashboard/`)** — standalone TUI (Bubbletea + Lipgloss) that reads `data/applications.md` and `reports/` to render a terminal pipeline dashboard. It has no write access and is built independently (`cd dashboard && go build`).
+
+**Mode routing** — `modes/_shared.md` contains the evaluation framework used by all modes. `modes/_profile.md` (user-layer, never overwritten) stores personal archetypes, targets, and scoring weights. Each mode file (`oferta.md`, `scan.md`, etc.) reads both at evaluation time.
+
+**Batch workers** — `batch/` runs `claude -p` in headless pipe mode; Playwright is unavailable there, so liveness verification falls back to WebFetch and reports are marked `**Verification:** unconfirmed (batch mode)`.
+
+---
+
 # Career-Ops -- AI Job Search Pipeline
 
 ## Origin

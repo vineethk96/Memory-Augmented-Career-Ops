@@ -74,6 +74,7 @@ Built by someone who used it to evaluate 740+ job offers, generate 100+ tailored
 | **Dashboard TUI** | Terminal UI to browse, filter, and sort your pipeline |
 | **Human-in-the-Loop** | AI evaluates and recommends, you decide and act. The system never submits an application -- you always have the final call |
 | **Pipeline Integrity** | Automated merge, dedup, status normalization, health checks |
+| **Memory Layer** | L0–L4 knowledge infrastructure: feed your résumé, projects, and notes; Claude generates a structured wiki and semantic search index that enriches every evaluation with your real experience |
 
 ## Quick Start
 
@@ -86,14 +87,18 @@ npx playwright install chromium   # Required for PDF generation
 # 2. Check setup
 npm run doctor                     # Validates all prerequisites
 
-# 3. Configure
+# 3. Set up memory layer (optional but recommended)
+pip install -e .                   # Install Python memory package
+python -m memory setup             # Creates raw/ subdirectories + wiki/
+
+# 4. Configure
 cp config/profile.example.yml config/profile.yml  # Edit with your details
 cp templates/portals.example.yml portals.yml       # Customize companies
 
-# 4. Add your CV
+# 5. Add your CV
 # Create cv.md in the project root with your CV in markdown
 
-# 5. Personalize with Claude
+# 6. Personalize with Claude
 claude   # Open Claude Code in this directory
 
 # Then ask Claude to adapt the system to you:
@@ -102,7 +107,7 @@ claude   # Open Claude Code in this directory
 # "Add these 5 companies to portals.yml"
 # "Update my profile with this CV I'm pasting"
 
-# 6. Start using
+# 7. Start using
 # Paste a job URL or run /career-ops
 ```
 
@@ -127,6 +132,7 @@ Career-ops is a single slash command with multiple modes:
 /career-ops deep           → Deep company research
 /career-ops training       → Evaluate a course/cert
 /career-ops project        → Evaluate a portfolio project
+/career-ops memory         → Manage your knowledge base (wiki, search index)
 ```
 
 Or just paste a job URL or description directly -- career-ops auto-detects it and runs the full pipeline.
@@ -152,6 +158,74 @@ You paste a job URL or description
  Report  PDF  Tracker
   .md   .pdf   .tsv
 ```
+
+## Memory Layer
+
+Career-ops includes an optional but powerful **L0–L4 knowledge infrastructure** that gives Claude persistent, structured memory about your career — skills, STAR stories, preferences — so every evaluation is grounded in your actual experience rather than just what's in `cv.md`.
+
+### Architecture
+
+```
+L0  raw/             Your source material: résumé, project notes, certs, job reflections
+L1  wiki/            LLM-generated structured wiki entries (never edit directly)
+L2  .chroma/         ChromaDB semantic search index (rebuilt from wiki/ any time)
+L3  data/memory.db   SQLite activity ledger: companies researched, application history
+L4  (context)        Retrieved context injected into evaluations at query time
+```
+
+### Setup
+
+```bash
+pip install -e .          # One-time: install Python package and dependencies
+python -m memory setup    # Creates raw/ subdirectories and wiki/ scaffold
+```
+
+Requires Python 3.11+. On first `embed` or `pipeline` run, `sentence-transformers` downloads the `all-MiniLM-L6-v2` model (~90 MB) once and caches it locally.
+
+### Feeding your knowledge base
+
+Drop source files into `raw/` subdirectories — or use `/career-ops memory` and choose "Add source material":
+
+| Subdirectory | What to put here |
+|---|---|
+| `raw/resume/` | Your CV, LinkedIn export, bio |
+| `raw/projects/` | Project write-ups, READMEs, case studies |
+| `raw/notes/` | Career reflections, lessons learned |
+| `raw/jobs/` | Past job descriptions or role summaries |
+| `raw/certifications/` | Certificates, courses, credentials |
+
+### Generating the wiki
+
+```bash
+python -m memory pipeline                              # Process all stale raw/ files → wiki/
+python -m memory pipeline --file raw/resume/my-cv.md  # One file only
+```
+
+The pipeline ingests → classifies domain → calls Claude → shows you a colored diff → waits for your approval before writing. You approve, reject, or edit each chunk interactively.
+
+### Searching and maintaining
+
+```bash
+python -m memory wiki status                                               # Freshness summary
+python -m memory embed --rebuild-all                                       # Rebuild search index
+python -m memory search --query "distributed systems" --type skill --top-k 5
+python -m memory lint                                                      # Detect contradictions
+```
+
+Or use `/career-ops memory` for an interactive menu that wraps all of the above.
+
+### What gets injected
+
+When you evaluate an offer, career-ops automatically retrieves the top-matching skills and STAR stories from the wiki and includes them in the evaluation prompt. Claude references your real proof points — not generic placeholders — without you having to paste anything.
+
+### Data contract
+
+| Path | Layer | Notes |
+|---|---|---|
+| `raw/` | User — never auto-modified | Your source files, the only truth |
+| `wiki/` | Derived — LLM-generated | Manual edits are flagged on next run |
+| `.chroma/` | Index — gitignored | Always rebuildable from `wiki/` |
+| `data/memory.db` | Ledger — gitignored | SQLite: companies, applications, search sessions |
 
 ## Pre-configured Portals
 
@@ -187,6 +261,7 @@ career-ops/
 ├── CLAUDE.md                    # Agent instructions
 ├── cv.md                        # Your CV (create this)
 ├── article-digest.md            # Your proof points (optional)
+├── pyproject.toml               # Python package definition (memory layer)
 ├── config/
 │   └── profile.example.yml      # Template for your profile
 ├── modes/                       # 14 skill modes
@@ -195,7 +270,24 @@ career-ops/
 │   ├── pdf.md                   # PDF generation
 │   ├── scan.md                  # Portal scanner
 │   ├── batch.md                 # Batch processing
+│   ├── memory.md                # Memory layer management
 │   └── ...
+├── memory/                      # L0–L4 memory infrastructure (Python)
+│   ├── cli.py                   # CLI entry: python -m memory <command>
+│   ├── pipeline.py              # L0→L1 generation orchestrator
+│   ├── wiki.py                  # L1 wiki I/O + hash freshness tracking
+│   ├── embedder.py              # L2 ChromaDB embedding (all-MiniLM-L6-v2)
+│   ├── search.py                # L2 semantic retrieval
+│   ├── ledger.py                # L3 SQLite activity ledger
+│   ├── ingest.py                # L0 domain classifier
+│   └── lint.py                  # Contradiction detector
+├── raw/                         # Your source material (user layer, gitignored)
+│   ├── resume/
+│   ├── projects/
+│   ├── notes/
+│   ├── jobs/
+│   └── certifications/
+├── wiki/                        # LLM-generated wiki entries (derived, gitignored)
 ├── templates/
 │   ├── cv-template.html         # ATS-optimized CV template
 │   ├── portals.example.yml      # Scanner config template
@@ -219,11 +311,13 @@ career-ops/
 ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat&logo=playwright&logoColor=white)
 ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat&logo=go&logoColor=white)
 ![Bubble Tea](https://img.shields.io/badge/Bubble_Tea-FF75B5?style=flat&logo=go&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
 
 - **Agent**: Claude Code with custom skills and modes
 - **PDF**: Playwright/Puppeteer + HTML template
 - **Scanner**: Playwright + Greenhouse API + WebSearch
 - **Dashboard**: Go + Bubble Tea + Lipgloss (Catppuccin Mocha theme)
+- **Memory**: Python + ChromaDB (semantic search) + SQLite (activity ledger) + sentence-transformers
 - **Data**: Markdown tables + YAML config + TSV batch files
 
 ## Also Open Source
